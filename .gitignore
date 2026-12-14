@@ -1,0 +1,6 @@
+/.amplify/
+.kiro/
+.vscode/
+.env*
+.secrets/
+.DS_Store

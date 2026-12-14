@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Star Catcher</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0b1020; color: #fff; font-family: system-ui, sans-serif; }
+  main { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; gap: 8px; }
+  canvas { background: linear-gradient(#10183a, #1d2b5e); border: 2px solid #4a5aa8; border-radius: 8px; max-width: 96vw; touch-action: none; }
+  p { margin: 0; opacity: .85; }
+</style>
+</head>
+<body>
+<main>
+  <h1 style="margin:0">Star Catcher</h1>
+  <canvas id="game" width="480" height="640" aria-label="Star Catcher game"></canvas>
+  <p>Move with arrow keys, A/D, or drag. Catch stars, dodge rocks. Space or tap to start.</p>
+</main>
+<script>
+const c = document.getElementById('game'), ctx = c.getContext('2d');
+const W = c.width, H = c.height;
+let player, items, score, lives, state = 'start', best = +localStorage.getItem('best') || 0;
+let keys = {}, spawnT = 0, speedMul = 1;
+
+function reset() {
+  player = { x: W / 2, y: H - 40, w: 70, h: 16 };
+  items = []; score = 0; lives = 3; spawnT = 0; speedMul = 1;
+}
+function start() { reset(); state = 'play'; }
+
+addEventListener('keydown', e => {
+  keys[e.key.toLowerCase()] = true;
+  if ((e.key === ' ' || e.key === 'Enter') && state !== 'play') start();
+  if (e.key.startsWith('Arrow') || e.key === ' ') e.preventDefault();
+});
+addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
+
+function pointer(e) {
+  const r = c.getBoundingClientRect();
+  if (player) player.x = (e.clientX - r.left) * W / r.width;
+}
+c.addEventListener('pointermove', pointer);
+c.addEventListener('pointerdown', e => { pointer(e); if (state !== 'play') start(); });
+
+function update() {
+  if (state !== 'play') return;
+  const s = 6;
+  if (keys['arrowleft'] || keys['a']) player.x -= s;
+  if (keys['arrowright'] || keys['d']) player.x += s;
+  player.x = Math.max(player.w / 2, Math.min(W - player.w / 2, player.x));
+
+  speedMul = 1 + score / 300;
+  if (--spawnT <= 0) {
+    const star = Math.random() < 0.7;
+    items.push({ x: 20 + Math.random() * (W - 40), y: -20, r: star ? 12 : 16, star, v: (2 + Math.random() * 2) * speedMul });
+    spawnT = Math.max(15, 40 - score / 20);
+  }
+  for (const it of items) it.y += it.v;
+  items = items.filter(it => {
+    const hit = Math.abs(it.x - player.x) < player.w / 2 + it.r && Math.abs(it.y - player.y) < it.r + player.h / 2;
+    if (hit) {
+      if (it.star) score += 10; else lives--;
+      return false;
+    }
+    if (it.y > H + 20) { if (it.star) lives--; return false; }
+    return true;
+  });
+  if (lives <= 0) {
+    state = 'over';
+    if (score > best) { best = score; localStorage.setItem('best', best); }
+  }
+}
+
+function star(x, y, r) {
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r / 2 : r;
+    ctx[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+  }
+  ctx.closePath(); ctx.fill();
+}
+
+function text(t, y, size = 28) {
+  ctx.fillStyle = '#fff'; ctx.font = `bold ${size}px system-ui`; ctx.textAlign = 'center';
+  ctx.fillText(t, W / 2, y);
+}
+
+function draw() {
+  ctx.clearRect(0, 0, W, H);
+  if (state === 'start') {
+    text('Star Catcher', H / 2 - 20, 40);
+    text('Press Space or tap to start', H / 2 + 24, 20);
+    return;
+  }
+  ctx.fillStyle = '#6ee7b7';
+  ctx.fillRect(player.x - player.w / 2, player.y - player.h / 2, player.w, player.h);
+  for (const it of items) {
+    if (it.star) { ctx.fillStyle = '#fde047'; star(it.x, it.y, it.r); }
+    else { ctx.fillStyle = '#9ca3af'; ctx.beginPath(); ctx.arc(it.x, it.y, it.r, 0, 7); ctx.fill(); }
+  }
+  ctx.textAlign = 'left'; ctx.font = '18px system-ui'; ctx.fillStyle = '#fff';
+  ctx.fillText(`Score ${score}   Best ${best}`, 10, 24);
+  ctx.textAlign = 'right'; ctx.fillText('♥'.repeat(Math.max(0, lives)), W - 10, 24);
+  if (state === 'over') {
+    ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(0, 0, W, H);
+    text('Game Over', H / 2 - 20, 40);
+    text(`Score ${score}`, H / 2 + 20, 22);
+    text('Space or tap to retry', H / 2 + 56, 18);
+  }
+}
+
+reset();
+(function loop() { update(); draw(); requestAnimationFrame(loop); })();
+</script>
+</body>
+</html>
