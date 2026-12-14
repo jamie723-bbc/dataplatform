@@ -1,5 +1,10 @@
 {
   "name": "star-catcher",
+  "deploy": {
+    "install": "true",
+    "build": "true",
+    "output_directory": "public"
+  },
   "env": {
     "production": {},
     "preview": {}
